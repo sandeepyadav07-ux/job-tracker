@@ -129,21 +129,42 @@ router.patch("/:id/status", async (req, res) => {
   // Two database steps that succeed or fail together:
   // 1) make room by pushing down cards at or below the new spot
   // 2) place the moved card there
-  const [, application] = await prisma.$transaction([
-    prisma.application.updateMany({
-      where: {
-        userId: req.userId,
-        status,
-        position: { gte: position },
-        id: { not: id },
-      },
-      data: { position: { increment: 1 } },
-    }),
-    prisma.application.update({
-      where: { id },
-      data: { status, position },
-    }),
-  ]);
+    const { status, position } = parsed.data;
+
+  const application = await prisma.$transaction(async (tx) => {
+    // All other cards in the target column, in order
+    const column = await tx.application.findMany({
+      where: { userId: req.userId, status, id: { not: id } },
+      orderBy: { position: "asc" },
+      select: { id: true, position: true },
+    });
+
+    // Insert the moved card at the requested spot
+    const index = Math.min(position, column.length);
+    const ordered = [
+      ...column.slice(0, index),
+      { id },
+      ...column.slice(index),
+    ];
+
+    // Re-number the column so positions are always 0, 1, 2, ...
+    for (let i = 0; i < ordered.length; i++) {
+      const item = ordered[i];
+      if (item.id === id) {
+        await tx.application.update({
+          where: { id },
+          data: { status, position: i },
+        });
+      } else if (item.position !== i) {
+        await tx.application.update({
+          where: { id: item.id },
+          data: { position: i },
+        });
+      }
+    }
+
+    return tx.application.findUnique({ where: { id } });
+  });
 
   res.json({ application });
 });
