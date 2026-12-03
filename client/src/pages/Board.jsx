@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -13,9 +13,9 @@ import { STATUSES } from "../constants";
 import Column from "../components/Column";
 import { CardView } from "../components/Card";
 import ApplicationModal from "../components/ApplicationModal";
+import HistoryModal from "../components/HistoryModal";
+import Stats from "../components/Stats";
 
-// Works out the new order of all cards after one card moves.
-// Used for the instant on-screen update.
 function moveCard(apps, id, status, index) {
   const moving = apps.find((a) => a.id === id);
   const others = apps.filter((a) => a.id !== id);
@@ -40,9 +40,12 @@ export default function Board() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeCard, setActiveCard] = useState(null);
-  const [modal, setModal] = useState(null); // { application, status } or null
+  const [modal, setModal] = useState(null);
+  const [historyApp, setHistoryApp] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState("ALL");
+  const [statsKey, setStatsKey] = useState(0);
 
-  // A drag only starts after moving 5px, so clicking Edit/Delete still works
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
   );
@@ -63,10 +66,24 @@ export default function Board() {
     }
   }
 
+  function refreshStats() {
+    setStatsKey((k) => k + 1);
+  }
+
   function columnCards(statusKey, list = applications) {
     return list
       .filter((a) => a.status === statusKey)
       .sort((a, b) => a.position - b.position);
+  }
+
+  function visibleCards(statusKey) {
+    const q = search.trim().toLowerCase();
+    return columnCards(statusKey).filter(
+      (a) =>
+        !q ||
+        a.company.toLowerCase().includes(q) ||
+        a.role.toLowerCase().includes(q)
+    );
   }
 
   function handleSaved(saved) {
@@ -75,6 +92,7 @@ export default function Board() {
         ? prev.map((a) => (a.id === saved.id ? saved : a))
         : [...prev, saved]
     );
+    refreshStats();
   }
 
   async function handleDelete(app) {
@@ -82,6 +100,7 @@ export default function Board() {
     try {
       await api.delete(`/applications/${app.id}`);
       setApplications((prev) => prev.filter((a) => a.id !== app.id));
+      refreshStats();
     } catch {
       setError("Could not delete the application");
     }
@@ -95,6 +114,11 @@ export default function Board() {
     setActiveCard(null);
     if (!over) return;
 
+    if (search.trim()) {
+      setError("Clear the search box to move cards.");
+      return;
+    }
+
     const card = applications.find((a) => a.id === active.id);
     if (!card) return;
 
@@ -102,39 +126,39 @@ export default function Board() {
     let index;
 
     if (typeof over.id === "string") {
-      // Dropped on an empty area of a column: go to the bottom
       status = over.id;
       const cards = columnCards(status);
       index = status === card.status ? cards.length - 1 : cards.length;
     } else {
-      // Dropped on another card: take that card's place
       const overCard = applications.find((a) => a.id === over.id);
       if (!overCard) return;
       status = overCard.status;
       index = columnCards(status).findIndex((a) => a.id === over.id);
     }
 
-    // Nothing changed
     const currentIndex = columnCards(card.status).findIndex(
       (a) => a.id === card.id
     );
     if (status === card.status && index === currentIndex) return;
 
-    // 1) Update the screen instantly
     const previous = applications;
     setApplications(moveCard(applications, card.id, status, index));
 
-    // 2) Tell the server. If it fails, undo.
     try {
       await api.patch(`/applications/${card.id}/status`, {
         status,
         position: index,
       });
+      setError("");
+      refreshStats();
     } catch {
       setApplications(previous);
       setError("Could not save the move. It has been undone.");
     }
   }
+
+  const shownStatuses =
+    filter === "ALL" ? STATUSES : STATUSES.filter((s) => s.key === filter);
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -157,6 +181,41 @@ export default function Board() {
         </div>
       </header>
 
+      <Stats refreshKey={statsKey} />
+
+      <div className="flex flex-wrap items-center gap-3 px-6 pt-6">
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search company or role..."
+          className="w-64 rounded border bg-white px-3 py-2 text-sm"
+        />
+        <select
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          className="rounded border bg-white px-3 py-2 text-sm"
+        >
+          <option value="ALL">All statuses</option>
+          {STATUSES.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+        {(search || filter !== "ALL") && (
+          <button
+            onClick={() => {
+              setSearch("");
+              setFilter("ALL");
+            }}
+            className="text-sm text-blue-600 hover:underline"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
       {error && (
         <p className="mx-6 mt-4 rounded bg-red-100 px-3 py-2 text-sm text-red-700">
           {error}
@@ -174,14 +233,15 @@ export default function Board() {
           onDragCancel={() => setActiveCard(null)}
         >
           <main className="flex items-start gap-4 overflow-x-auto p-6">
-            {STATUSES.map((status) => (
+            {shownStatuses.map((status) => (
               <Column
                 key={status.key}
                 status={status}
-                cards={columnCards(status.key)}
+                cards={visibleCards(status.key)}
                 onAdd={(key) => setModal({ application: null, status: key })}
                 onEdit={(app) => setModal({ application: app })}
                 onDelete={handleDelete}
+                onHistory={setHistoryApp}
               />
             ))}
           </main>
@@ -198,6 +258,13 @@ export default function Board() {
           defaultStatus={modal.status}
           onClose={() => setModal(null)}
           onSaved={handleSaved}
+        />
+      )}
+
+      {historyApp && (
+        <HistoryModal
+          application={historyApp}
+          onClose={() => setHistoryApp(null)}
         />
       )}
     </div>

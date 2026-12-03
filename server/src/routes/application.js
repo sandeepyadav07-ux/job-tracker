@@ -126,11 +126,6 @@ router.patch("/:id/status", async (req, res) => {
 
   const { status, position } = parsed.data;
 
-  // Two database steps that succeed or fail together:
-  // 1) make room by pushing down cards at or below the new spot
-  // 2) place the moved card there
-    const { status, position } = parsed.data;
-
   const application = await prisma.$transaction(async (tx) => {
     // All other cards in the target column, in order
     const column = await tx.application.findMany({

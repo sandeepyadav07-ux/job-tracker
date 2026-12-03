@@ -1,12 +1,18 @@
-import { useDroppable } from "@dnd-kit/core";
+﻿import { useDroppable } from "@dnd-kit/core";
 import {
   SortableContext,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import SortableCard from "./Card";
 
-export default function Column({ status, cards, onAdd, onEdit, onDelete }) {
-  // Makes the whole column a place where cards can be dropped
+export default function Column({
+  status,
+  cards,
+  onAdd,
+  onEdit,
+  onDelete,
+  onHistory,
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: status.key });
 
   return (
@@ -41,6 +47,7 @@ export default function Column({ status, cards, onAdd, onEdit, onDelete }) {
               app={app}
               onEdit={onEdit}
               onDelete={onDelete}
+              onHistory={onHistory}
             />
           ))}
         </div>

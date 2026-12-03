@@ -1,8 +1,7 @@
-import { useSortable } from "@dnd-kit/sortable";
+﻿import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
-// How a card looks (also used for the floating copy while dragging)
-export function CardView({ app, onEdit, onDelete }) {
+export function CardView({ app, onEdit, onDelete, onHistory }) {
   return (
     <div className="rounded-lg border bg-white p-3 shadow-sm">
       <div className="flex items-start justify-between gap-2">
@@ -13,6 +12,12 @@ export function CardView({ app, onEdit, onDelete }) {
 
         {onEdit && (
           <div className="flex shrink-0 gap-2 text-xs">
+            <button
+              onClick={() => onHistory(app)}
+              className="text-gray-600 hover:underline"
+            >
+              History
+            </button>
             <button
               onClick={() => onEdit(app)}
               className="text-blue-600 hover:underline"
@@ -30,10 +35,10 @@ export function CardView({ app, onEdit, onDelete }) {
       </div>
 
       <div className="mt-2 space-y-1 text-xs text-gray-500">
-        {app.location && <p>📍 {app.location}</p>}
-        {app.salary && <p>💰 {app.salary}</p>}
+        {app.location && <p>Location: {app.location}</p>}
+        {app.salary && <p>Salary: {app.salary}</p>}
         {app.appliedDate && (
-          <p>📅 {new Date(app.appliedDate).toLocaleDateString()}</p>
+          <p>Applied: {new Date(app.appliedDate).toLocaleDateString()}</p>
         )}
         {app.jobUrl && (
           <a
@@ -54,8 +59,7 @@ export function CardView({ app, onEdit, onDelete }) {
   );
 }
 
-// The same card, but it can be picked up and moved
-export default function SortableCard({ app, onEdit, onDelete }) {
+export default function SortableCard({ app, onEdit, onDelete, onHistory }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({ id: app.id });
 
@@ -73,7 +77,12 @@ export default function SortableCard({ app, onEdit, onDelete }) {
       {...listeners}
       className="cursor-grab touch-none"
     >
-      <CardView app={app} onEdit={onEdit} onDelete={onDelete} />
+      <CardView
+        app={app}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onHistory={onHistory}
+      />
     </div>
   );
 }

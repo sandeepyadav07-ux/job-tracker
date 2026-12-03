@@ -15,6 +15,14 @@ enum Status {
   REJECTED
 }
 
+enum InterviewType {
+  HR
+  TECHNICAL
+  MANAGERIAL
+  ASSIGNMENT
+  OTHER
+}
+
 model User {
   id           Int           @id @default(autoincrement())
   name         String
@@ -25,21 +33,49 @@ model User {
 }
 
 model Application {
-  id          Int       @id @default(autoincrement())
+  id          Int             @id @default(autoincrement())
   userId      Int
   company     String
   role        String
-  status      Status    @default(WISHLIST)
+  status      Status          @default(WISHLIST)
   jobUrl      String?
   location    String?
   salary      String?
   notes       String?
   appliedDate DateTime?
-  position    Int       @default(0)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  position    Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  history    StatusHistory[]
+  interviews Interview[]
 
   @@index([userId])
+}
+
+model StatusHistory {
+  id            Int         @id @default(autoincrement())
+  applicationId Int
+  oldStatus     Status?
+  newStatus     Status
+  changedAt     DateTime    @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model Interview {
+  id            Int           @id @default(autoincrement())
+  applicationId Int
+  round         Int
+  type          InterviewType @default(OTHER)
+  date          DateTime?
+  feedback      String?
+  createdAt     DateTime      @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
 }
